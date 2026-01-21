@@ -94,48 +94,46 @@ Wildfire-Exposure-of-California-Transmission-Infrastructure/
 |         |--- tx_overlap_fhsz_by_line.csv
 ```
 
-Notes:
-- `data/` is a placeholder for **large raw inputs** (not committed).
-- `outputs/` and `docs/tiles/` contain **pre-built artifacts** produced by the notebooks / map pipeline.
-- There is an extra file `notebooks/05_compute_transmission_and_historical_fire_exposure.ipynb.ipynb` (a duplicate notebook).
+## Analytical Pipeline
 
-## Notebooks
+The notebooks implement a database-centered pipeline where expensive spatial intersections are computed once in **PostGIS** and then reused for reporting and mapping.
 
-The notebooks are designed to be run in order and together form a transparent, database-centered analytics pipeline. Computationally expensive spatial intersections are executed in **PostGIS** and cached for reuse.
+### Ingestion & canonicalization
 
-`01_ingest_fire_hazard_severity_zones.ipynb`
+- `01_ingest_fire_hazard_severity_zones.ipynb`: ingest FHSZ (LRA + SRA), standardize hazard classes, write canonical hazard tables.
+- `02_ingest_fire_perimeters.ipynb`: ingest FRAP fire perimeters, apply temporal filters/standardization, write canonical fire tables.
+- `03_ingest_transmission_lines.ipynb`: ingest public transmission geometry, filter to ≥115 kV, validate geometry and compute lengths, write canonical transmission tables.
 
-Ingests CAL FIRE Fire Hazard Severity Zone data (LRA + SRA), standardizes classifications, and writes authoritative hazard tables to PostGIS.
+### Exposure computation
 
-`02_ingest_fire_perimeters.ipynb`
+- `04_compute_transmission_and_fhsz_exposure.ipynb`: compute per-line (and segment) overlap with FHSZ hazard classes.
+- `05_compute_transmission_and_historical_fire_exposure.ipynb`: compute per-line (and segment) overlap with historical fire perimeters.
+- `06_compute_joint_exposure.ipynb`: combine cached exposures to compute **joint exposure** (Very High FHSZ ∩ historical fire footprint).
 
-Ingests CAL FIRE FRAP historical fire perimeters, extracts temporal attributes, and stores standardized geometries in PostGIS.
+### Synthesis & visualization
 
-`03_ingest_transmission_lines.ipynb`
+- `07_results_synthesis.ipynb`: generate report-ready tables and figures from cached exposure results.
 
-Ingests public transmission line geometries, filters to ≥115 kV, computes accurate line lengths in EPSG:3310, and assigns permanent primary keys for stable joins.
+---
 
-`04_compute_transmission_and_fhsz_exposure.ipynb`
+## Outputs & Figures
 
-Computes per-line overlap between transmission geometry and wildfire hazard zones. Results are cached by hazard class to avoid repeated geometry computation.
+This repo includes pre-built, report-facing artifacts:
 
-`05_compute_transmission_and_historical_fire_exposure.ipynb`
+- **Three flagship figures** in `outputs/figures/`:
+  - `fig_exposure_funnel.png`
+  - `fig_fhsz_overlap_by_class.png`
+  - `fig_joint_exposure_pareto.png`
+- **One interactive map** (see below)
+- **CSV tables designed for reporting** in `outputs/tables/` (executive summary, overlap summaries, and ranked line-level extracts)
 
-Computes per-line overlap between transmission geometry and historical fire perimeters within the selected analysis window.
-
-`06_compute_joint_exposure.ipynb`
-
-Combines cached exposure tables to identify joint exposure, defined as transmission segments intersecting both Very High hazard zones and historical fire perimeters. No heavy spatial computation occurs here.
-
-`07_results_synthesis.ipynb`
-
-Generates report-ready tables and figures using cached exposure results only.
+Figures are designed to be **report-grade and policy-readable**: legible, conservative, and interpretable without needing to read the code.
 
 ---
 
 ## Interactive Map
 
-The repo includes an interactive web map for visual inspection and communication (layer toggles + hover attributes).
+The map is a communication layer for **visual inspection**, **exploration**, and **sharing**. It is not the analysis engine.
 
 Two viewing modes are included:
 
@@ -145,23 +143,15 @@ Two viewing modes are included:
 If you are rebuilding map artifacts from PostGIS, the map-specific SQL for generating map-ready tables lives at `map/sql/create_map_layers.sql`.
 ---
 
-## Reproducibility
+## Execution Notes
 
-To reproduce results end-to-end, you need:
+This project is designed for transparent, defensible analysis—not plug-and-play reuse.
 
-- **Python** (install dependencies from `requirements.txt`)
-- **A PostGIS database** reachable from your environment
-- The raw input datasets (see the ingest notebooks for what/where)
+- **Dependencies**: Python environment from `requirements.txt`
+- **Database**: PostGIS is required for the core spatial computation
+- **Inputs**: Raw datasets are not committed; see ingestion notebooks for expected sources and formats
 
-The notebooks read PostGIS connection settings from environment variables (or a `.env` file in the repo root):
-
-- `DB_HOST` (default: `localhost`)
-- `DB_PORT` (default: `5432`)
-- `DB_NAME` (default: `wildfire_grid`)
-- `DB_USER` (required)
-- `DB_PASSWORD` (required)
-
-Run the notebooks in order:
+If running locally, set PostGIS connection settings via environment variables (or a `.env` file in the repo root): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`.
 
 ```
 python -m venv .venv
@@ -169,8 +159,6 @@ source .venv/bin/activate        # or .venv\Scripts\activate on Windows
 pip install -r requirements.txt
 jupyter lab
 ```
-
-Docker is used only for **local tile serving** in the map workflow; it is not required for the analysis notebooks themselves.
 
 ## Closing Note
 
