@@ -90,13 +90,12 @@ def export_table(engine, table: str, out_path: Path, geom_col: str = "geom"):
 
 
 def main():
-    repo_root = Path.cwd()
-    if repo_root.name == "scripts":
-        repo_root = repo_root.parent
+    # map/scripts/map_01_export_layers.py -> repo root is two levels up
+    repo_root = Path(__file__).resolve().parents[2]
 
     load_dotenv(repo_root / ".env")
 
-    sql_path = repo_root / "sql" / "queries" / "05_create_map_layers.sql"
+    sql_path = repo_root / "map" / "sql" / "create_map_layers.sql"
     if not sql_path.exists():
         raise FileNotFoundError(f"Missing SQL file: {sql_path}")
 

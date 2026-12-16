@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 EXPORT_DIR="$REPO_ROOT/map/export"
 TILES_DIR="$REPO_ROOT/map/tiles"
 
